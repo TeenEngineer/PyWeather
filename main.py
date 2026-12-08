@@ -4,8 +4,37 @@ import requests, time, asyncio
 
 geo_url = "https://geocoding-api.open-meteo.com/v1/search"
 location = ""
+city_name = ""
+
+def get_weather_status(code):
+    weather_conditions = {
+        0: "Clear sky ☀️",
+        1: "Mainly clear 🌤️",
+        2: "Partly cloudy ⛅",
+        3: "Overcast ☁️",
+        45: "Fog 🌫️",
+        48: "Depositing rime fog 🌫️",
+        51: "Light drizzle 🌦️",
+        53: "Moderate drizzle 🌦️",
+        55: "Dense drizzle 🌧️",
+        61: "Slight rain 🌧️",
+        63: "Moderate rain 🌧️",
+        65: "Heavy rain 🌧️",
+        71: "Slight snowfall ❄️",
+        73: "Moderate snowfall ❄️",
+        75: "Heavy snowfall ❄️",
+        80: "Rain showers 🌦️",
+        81: "Moderate rain showers 🌧️",
+        82: "Violent rain showers ⛈️",
+        95: "Thunderstorm ⛈️",
+        96: "Thunderstorm with hail ⛈️",
+        99: "Thunderstorm with heavy hail ⛈️"
+    }
+
+    return weather_conditions.get(code, "Unknown condition")
 
 def get_weather(city):
+    global city_name
     geo_url = "https://geocoding-api.open-meteo.com/v1/search"
     weather_url = "https://api.open-meteo.com/v1/forecast"
 
@@ -31,6 +60,7 @@ def get_weather(city):
 
         latitude = location["latitude"]
         longitude = location["longitude"]
+        city_name = location['name']
 
         # Request weather data
         weather_response = requests.get(
@@ -38,12 +68,11 @@ def get_weather(city):
             params={
                 "latitude": latitude,
                 "longitude": longitude,
-                "timezone": "auto",
-                "timeformat": "iso8601",
                 "current": (
                     "temperature_2m,"
                     "relative_humidity_2m,"
-                    "wind_speed_10m"
+                    "wind_speed_10m,"
+                    "weather_code"
                 )
             },
             timeout=10
@@ -102,23 +131,27 @@ def main(page: ft.Page):
     page.padding = 0
     page.bgcolor = "#0B1220"
     content = ft.Container(expand=True)
-    temp = ft.Text("", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=20)
+
+    # WEATHER TEXTS
+    temp = ft.Text("", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30)
+    weather_status = ft.Text("", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30)
 
     def home_page():
         home = ft.Container(
             ft.Column([
                 ft.Container(content=ft.Text("Pyweather", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=50),
                              padding=15, bgcolor="#121f38", border_radius=20),
-                ft.Container(content=temp),
+                ft.Text("Weather in "+city_name, font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30,text_align=ft.TextAlign.CENTER),
+                ft.Row([ft.Container(content=ft.Column([ft.Text("Temperature",font_family="sans-serif", weight=ft.FontWeight.W_500, size=25),temp],
+                                               horizontal_alignment=ft.CrossAxisAlignment.CENTER),padding=15,bgcolor="#121f38",border_radius=20),
+                ft.Container(content=ft.Column([ft.Text("Weather", font_family="sans-serif", weight=ft.FontWeight.W_500, size=25), weather_status],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER), padding=15, bgcolor="#121f38",
+                             border_radius=20),
+                        ], alignment=ft.CrossAxisAlignment.CENTER),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
             expand=True,
         )
-
-        if location=="":
-            temp.value = "ERROR: City not found!"
-        else:
-            temp.value=get_weather(location)
 
         return home
 
@@ -126,6 +159,7 @@ def main(page: ft.Page):
         def on_enter(e):
             global location
             location = location_box.value
+            page.run_task(refresh_weather)
             print(location)
         location_box = ft.TextField(label="Location",on_submit=on_enter)
         button =ft.IconButton(ft.Icons.SEARCH,on_click=on_enter, bgcolor="#2878D0", icon_color=ft.Colors.WHITE, highlight_color="#1b6ac2", hover_color="#368beb")
@@ -138,6 +172,20 @@ def main(page: ft.Page):
             content.content = home_page()
         elif selected == 1:
             content.content = location_page()
+
+    async def refresh_weather():
+        if location == "":
+            temp.value = "Please enter the city"
+            weather_status.value = "Please enter the city"
+        else:
+            weather = await asyncio.to_thread(get_weather, location)
+            if weather is None:
+                temp.value = "ERR: City not found or weather unavailable"
+                weather_status.value=""
+            else:
+                temp.value = str(weather['temperature_2m']) + " °C"
+                weather_status.value = get_weather_status(weather['weather_code'])
+        page.update()
 
     nav_rail = ft.NavigationRail(
         bgcolor="#172438",
@@ -183,9 +231,9 @@ def main(page: ft.Page):
     )
 
     async def loop():
-        temp.value=get_weather(location)
-
-        await asyncio.sleep(1)
+        while True:
+            await refresh_weather()
+            await asyncio.sleep(900)
 
 
     content.content = home_page()
