@@ -1,6 +1,22 @@
 import flet as ft
 import flet_charts as fch
 import requests, time, asyncio
+import json
+import os
+
+# SAVING/LOADING THE CITY NAME
+SETTINGS_FILE = "settings.json"
+
+def save_city(city):
+    with open(SETTINGS_FILE, "w") as file:
+        json.dump({"city": city}, file)
+
+def load_city():
+    try:
+        with open(SETTINGS_FILE, "r") as file:
+            return json.load(file).get("city", "")
+    except (FileNotFoundError, json.JSONDecodeError):
+        return ""
 
 geo_url = "https://geocoding-api.open-meteo.com/v1/search"
 location = ""
@@ -33,7 +49,50 @@ def get_weather_status(code):
 
     return weather_conditions.get(code, "Unknown condition")
 
-def get_weather(city):
+def get_weather_icon(code):
+    weather_conditions = {
+        0: "☀️",
+        1: "🌤️",
+        2: "⛅",
+        3: "☁️",
+        45: "🌫️",
+        48: "🌫️",
+        51: "🌦️",
+        53: "🌦️",
+        55: "🌧️",
+        61: "🌧️",
+        63: "🌧️",
+        65: "🌧️",
+        71: "❄️",
+        73: "❄️",
+        75: "❄️",
+        80: "🌦️",
+        81: "🌧️",
+        82: "⛈️",
+        95: "⛈️",
+        96: "⛈️",
+        99: "⛈️",
+        56: "🌧️",
+        57: "🌧️",
+        66: "🌧️",
+        67: "🌧️",
+        77: "❄️",
+        85: "🌨️",
+        86: "🌨️",
+    }
+
+    return weather_conditions.get(code, "Unknown condition")
+
+def get_wind_direction(degrees):
+    directions = [
+        "N", "NE", "E", "SE",
+        "S", "SW", "W", "NW"
+    ]
+
+    index = round(degrees / 45) % 8
+    return directions[index]
+
+def get_weather(city,forecast=False):
     global city_name
     geo_url = "https://geocoding-api.open-meteo.com/v1/search"
     weather_url = "https://api.open-meteo.com/v1/forecast"
@@ -72,8 +131,20 @@ def get_weather(city):
                     "temperature_2m,"
                     "relative_humidity_2m,"
                     "wind_speed_10m,"
+                    "wind_direction_10m,"
                     "weather_code"
-                )
+                ),
+
+
+                "daily": (
+                    "weather_code,"
+                    "temperature_2m_max,"
+                    "temperature_2m_min,"
+                    "precipitation_sum,"
+                    "wind_speed_10m_max"
+                ),
+
+                "forecast_days": 7
             },
             timeout=10
         )
@@ -94,7 +165,12 @@ def get_weather(city):
         print(f"Humidity: {current['relative_humidity_2m']}%")
         print(f"Wind speed: {current['wind_speed_10m']} km/h")
 
-        return current
+        daily = weather_data["daily"]
+
+        if forecast:
+            return daily
+        else:
+            return current
 
     except requests.exceptions.Timeout:
         print("Request timed out. Please try again.")
@@ -113,9 +189,33 @@ def get_weather(city):
 
     return None
 
+def forecast_card(day,status,max_temp,min_temp):
+    return ft.Container(ft.Column([
+        ft.Text(day,font_family="sans_serif",size=18,weight=ft.FontWeight.W_500),
+        ft.Text(status, font_family="sans_serif", size=30, weight=ft.FontWeight.W_500),
+        ft.Text(max_temp, font_family="sans_serif", size=18, weight=ft.FontWeight.W_500),
+        ft.Text(min_temp, font_family="sans_serif", size=14, weight=ft.FontWeight.W_500,color=ft.Colors.GREY_400)
+    ], spacing=6,horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+    padding=15,
+    bgcolor="#172438",
+    border_radius=15,
+    expand=True)
+
+forecast = ft.Row([
+        forecast_card("","","",""),
+        forecast_card("","","",""),
+        forecast_card("","","",""),
+        forecast_card("","","",""),
+        forecast_card("","","",""),
+        forecast_card("","","",""),
+        forecast_card("","","",""),
+],alignment=ft.CrossAxisAlignment.CENTER,spacing=20)
+
 def main(page: ft.Page):
-    global location
-    page.window.width=1100
+    global location, forecast
+    location = load_city()
+
+    page.window.width=1280
     page.window.height=700
     page.window.resizable=False
     page.window.maximizable=False
@@ -135,19 +235,36 @@ def main(page: ft.Page):
     # WEATHER TEXTS
     temp = ft.Text("", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30)
     weather_status = ft.Text("", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30)
+    humidity = ft.Text("", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30)
+    wind_speed = ft.Text("", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30)
+    city=ft.Text("Weather in ", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30,text_align=ft.TextAlign.CENTER)
 
     def home_page():
         home = ft.Container(
             ft.Column([
                 ft.Container(content=ft.Text("Pyweather", font_family="sans-serif", weight=ft.FontWeight.BOLD, size=50),
                              padding=15, bgcolor="#121f38", border_radius=20),
-                ft.Text("Weather in "+city_name, font_family="sans-serif", weight=ft.FontWeight.BOLD, size=30,text_align=ft.TextAlign.CENTER),
+                city,
                 ft.Row([ft.Container(content=ft.Column([ft.Text("Temperature",font_family="sans-serif", weight=ft.FontWeight.W_500, size=25),temp],
                                                horizontal_alignment=ft.CrossAxisAlignment.CENTER),padding=15,bgcolor="#121f38",border_radius=20),
                 ft.Container(content=ft.Column([ft.Text("Weather", font_family="sans-serif", weight=ft.FontWeight.W_500, size=25), weather_status],
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER), padding=15, bgcolor="#121f38",
                              border_radius=20),
-                        ], alignment=ft.CrossAxisAlignment.CENTER),
+                        ], alignment=ft.CrossAxisAlignment.CENTER,spacing=40),
+                ft.Row([ft.Container(content=ft.Column(
+                    [ft.Text("Wind Speed", font_family="sans-serif", weight=ft.FontWeight.W_500, size=25), wind_speed],
+                    horizontal_alignment=ft.CrossAxisAlignment.CENTER), padding=15, bgcolor="#121f38",
+                                     border_radius=20),
+                        ft.Container(content=ft.Column(
+                            [ft.Text("Relative Humidity", font_family="sans-serif", weight=ft.FontWeight.W_500, size=25),
+                             humidity],
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER), padding=15, bgcolor="#121f38",
+                                     border_radius=20),
+                        ], alignment=ft.CrossAxisAlignment.CENTER, spacing=40),
+                ft.Container(content=ft.Column([
+                    ft.Text("7-day forecast", font_family="sans-serif", weight=ft.FontWeight.W_500, size=25),
+                    forecast],horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                ),
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             ),
             expand=True,
@@ -160,7 +277,10 @@ def main(page: ft.Page):
             global location
             location = location_box.value
             page.run_task(refresh_weather)
-            print(location)
+            location = location_box.value.strip()
+
+            if location:
+                save_city(location)
         location_box = ft.TextField(label="Location",on_submit=on_enter)
         button =ft.IconButton(ft.Icons.SEARCH,on_click=on_enter, bgcolor="#2878D0", icon_color=ft.Colors.WHITE, highlight_color="#1b6ac2", hover_color="#368beb")
         return ft.Row([location_box,button], alignment=ft.CrossAxisAlignment.CENTER)
@@ -174,17 +294,36 @@ def main(page: ft.Page):
             content.content = location_page()
 
     async def refresh_weather():
+        nonlocal city
         if location == "":
-            temp.value = "Please enter the city"
-            weather_status.value = "Please enter the city"
+            city.value="Weather in [Please enter the city]"
         else:
             weather = await asyncio.to_thread(get_weather, location)
             if weather is None:
-                temp.value = "ERR: City not found or weather unavailable"
+                city = "ERR: City not found or weather unavailable"
                 weather_status.value=""
+                wind_speed.value = ""
+                humidity.value = ""
             else:
+                city.value="Weather in "+city_name
                 temp.value = str(weather['temperature_2m']) + " °C"
                 weather_status.value = get_weather_status(weather['weather_code'])
+                wind_speed.value = str(weather['wind_speed_10m'])+" km/h "+get_wind_direction(weather['wind_direction_10m'])
+                humidity.value = str(weather['relative_humidity_2m'])+" %"
+                daily = await asyncio.to_thread(get_weather, location, True)
+
+                forecast.controls.clear()
+
+                if daily:
+                    for i in range(7):
+                        forecast.controls.append(
+                            forecast_card(
+                                daily['time'][i],
+                                get_weather_icon(daily['weather_code'][i]),
+                                str(daily['temperature_2m_max'][i])+" °C",
+                                str(daily['temperature_2m_min'][i])+" °C"
+                            )
+                        )
         page.update()
 
     nav_rail = ft.NavigationRail(
