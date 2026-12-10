@@ -19,6 +19,6 @@ The UI shows:
 6. **7-day forecast as cards(each day has its own card)**
 
 # How it works
-This app uses the requests library to send a request to the "OpenMeteo" API. But first of all, it grabs the coordinates of the city you're looking for, and then it sends the data to OpenMeteo. The data that is got from the API is then distributed across the interface.
+This app uses the requests library to send a request to the "OpenMeteo" API. But first of all, it grabs the coordinates of the city you're looking for, and then it sends the data to OpenMeteo. The data that is got from the API is then distributed across the interface. **It also creates "settings.json" with the city you enter listed in it so you wouldn't have to enter it every time.**
 
 **That's all!**
