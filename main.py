@@ -1,8 +1,6 @@
 import flet as ft
-import flet_charts as fch
 import requests, time, asyncio
 import json
-import os
 
 # SAVING/LOADING THE CITY NAME
 SETTINGS_FILE = "settings.json"
