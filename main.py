@@ -1,6 +1,10 @@
 import flet as ft
 import requests, time, asyncio
+import flet_charts as fch
 import json
+from pathlib import Path
+
+ICON_PATH = Path(__file__).parent / "icon.ico"
 
 # SAVING/LOADING THE CITY NAME
 SETTINGS_FILE = "settings.json"
@@ -90,7 +94,7 @@ def get_wind_direction(degrees):
     index = round(degrees / 45) % 8
     return directions[index]
 
-def get_weather(city,forecast=False):
+def get_weather(city,forecast=False,day=False):
     global city_name
     geo_url = "https://geocoding-api.open-meteo.com/v1/search"
     weather_url = "https://api.open-meteo.com/v1/forecast"
@@ -142,7 +146,14 @@ def get_weather(city,forecast=False):
                     "wind_speed_10m_max"
                 ),
 
-                "forecast_days": 7
+                "forecast_days": 7,
+
+                "hourly": (
+                    "temperature_2m,"
+                    "precipitation_probability,"
+                    "weather_code"
+                ),
+                "forecast_hours": 24,
             },
             timeout=10
         )
@@ -164,11 +175,14 @@ def get_weather(city,forecast=False):
         print(f"Wind speed: {current['wind_speed_10m']} km/h")
 
         daily = weather_data["daily"]
+        hourly = weather_data['hourly']
 
-        if forecast:
-            return daily
-        else:
+        if not forecast:
             return current
+        elif forecast and day!=True:
+            return daily
+        elif forecast and day==True:
+            return hourly
 
     except requests.exceptions.Timeout:
         print("Request timed out. Please try again.")
@@ -199,6 +213,7 @@ def forecast_card(day,status,max_temp,min_temp):
     border_radius=15,
     expand=True)
 
+
 forecast = ft.Row([
         forecast_card("","","",""),
         forecast_card("","","",""),
@@ -209,13 +224,72 @@ forecast = ft.Row([
         forecast_card("","","",""),
 ],alignment=ft.CrossAxisAlignment.CENTER,spacing=20)
 
+def create_temperature_chart(times, temperatures):
+
+    points = [
+        fch.LineChartDataPoint(
+            x=i,
+            y=temperature,
+            tooltip=f"{times[i].split('T')[-1] if isinstance(times[i], str) else times[i]} - {temperature} °C"
+        )
+        for i, temperature in enumerate(temperatures)
+    ]
+
+    chart_data = fch.LineChartData(
+        points=points,
+        stroke_width=3,
+        curved=True,
+        color="#38BDF8",
+        below_line_bgcolor="#263F60",
+        point=True,
+    )
+
+    return fch.LineChart(
+        data_series=[chart_data],
+
+        min_x=0,
+        max_x=len(times) - 1,
+        min_y=min(temperatures) - 2,
+        max_y=max(temperatures) + 2,
+
+        left_axis=fch.ChartAxis(
+            labels=[
+                fch.ChartAxisLabel(value=i, label=ft.Text(str(i)))
+                for i in [10, 8, 6, 4, 2, 0, -2]
+            ],
+            title=ft.Text("°C"),
+        ),
+
+        bottom_axis=fch.ChartAxis(
+            labels=[
+                fch.ChartAxisLabel(
+                    value=i,
+                    label=ft.Text(time.split("T")[1], size=10),
+                )
+                for i, time in enumerate(times)
+            ],
+        ),
+
+        horizontal_grid_lines=fch.ChartGridLines(
+            interval=5,
+            color="#293B52",
+            width=1,
+        ),
+
+        border=ft.Border.all(1, "#293B52"),
+        expand=True,
+        height=250,
+    )
+
+forecast_day = ft.Row([create_temperature_chart(["2026-12-10T22:00", "2026-12-10T23:00"],[12, 10])],alignment=ft.CrossAxisAlignment.CENTER)
+
 def main(page: ft.Page):
     global location, forecast
     location = load_city()
 
-    page.window.width=1280
+    page.window.width=1170
     page.window.height=700
-    page.window.resizable=False
+    page.window.resizable=True
     page.window.maximizable=False
     page.theme = ft.Theme(
         color_scheme=ft.ColorScheme(
@@ -225,6 +299,7 @@ def main(page: ft.Page):
         )
     )
     page.title = "PyWeather"
+    page.window.icon = str(ICON_PATH.resolve())
     page.theme_mode = ft.ThemeMode.DARK
     page.padding = 0
     page.bgcolor = "#0B1220"
@@ -260,10 +335,14 @@ def main(page: ft.Page):
                                      border_radius=20),
                         ], alignment=ft.CrossAxisAlignment.CENTER, spacing=40),
                 ft.Container(content=ft.Column([
+                    ft.Text("24-hour forecast", font_family="sans-serif", weight=ft.FontWeight.W_500, size=25),
+                    ft.Container(content=forecast_day,padding=ft.Padding(left=10, top=0, right=25, bottom=0))], horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                ),
+                ft.Container(content=ft.Column([
                     ft.Text("7-day forecast", font_family="sans-serif", weight=ft.FontWeight.W_500, size=25),
                     forecast],horizontal_alignment=ft.CrossAxisAlignment.CENTER),
                 ),
-            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER,scroll=ft.ScrollMode.AUTO,
             ),
             expand=True,
         )
@@ -309,8 +388,10 @@ def main(page: ft.Page):
                 wind_speed.value = str(weather['wind_speed_10m'])+" km/h "+get_wind_direction(weather['wind_direction_10m'])
                 humidity.value = str(weather['relative_humidity_2m'])+" %"
                 daily = await asyncio.to_thread(get_weather, location, True)
+                hourly = await asyncio.to_thread(get_weather, location, True, True)
 
                 forecast.controls.clear()
+                forecast_day.controls.clear()
 
                 if daily:
                     for i in range(7):
@@ -322,6 +403,11 @@ def main(page: ft.Page):
                                 str(daily['temperature_2m_min'][i])+" °C"
                             )
                         )
+
+                if hourly:
+                    forecast_day.controls.append(
+                        create_temperature_chart(hourly['time'],hourly['temperature_2m'])
+                    )
         page.update()
 
     nav_rail = ft.NavigationRail(
@@ -330,6 +416,7 @@ def main(page: ft.Page):
         label_type=ft.NavigationRailLabelType.ALL,
         extended=True,
         min_width=90,
+        min_extended_width=180,
         indicator_color="#263F60",  # Clicked/selected pill hex color
         selected_label_text_style=ft.TextStyle(
             color="#89B4FA",  # Clicked label hex color
