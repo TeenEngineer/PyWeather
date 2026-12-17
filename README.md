@@ -19,6 +19,27 @@ The UI shows:
 6. **7-day forecast as cards(each day has its own card)**
 
 # How it works
-This app uses the requests library to send a request to the "OpenMeteo" API. But first of all, it grabs the coordinates of the city you're looking for, and then it sends the data to OpenMeteo. The data that is got from the API is then distributed across the interface. **It also creates "settings.json" with the city you enter listed in it so you wouldn't have to enter it every time.**
+This app uses the requests library to send a request to the "OpenMeteo" API. But first of all, it grabs the coordinates of the city you're looking for, and then it sends the data to OpenMeteo. The data that is got from the API is then distributed across the interface. **It also creates "settings.json" with the city you enter listed in it so you wouldn't have to enter it every time.** The file is created in the folder you start the app from.
+
+# Running it
+You need Python 3.10 or newer.
+
+**From the source code:**
+```sh
+pip install "flet[desktop]" flet-charts requests
+python main.py
+```
+
+**As an .exe:** download `PyWeather.exe` from the releases, or build it yourself (below). The first time it starts, it downloads the Flet window runtime, so it needs internet then (it needs internet for the weather anyway).
+
+# Building the .exe
+On Windows, run `build.bat` (from Command Prompt, or just double-click it):
+
+| Command | What it does |
+|---|---|
+| `build.bat` | Builds `dist\PyWeather.exe` with PyInstaller |
+| `build.bat clean` | Deletes the `build\` and `dist\` folders |
+
+The first time, it creates a `.venv` folder and installs the requirements and PyInstaller into it, so you don't have to install anything yourself except Python. The result is one `PyWeather.exe` file with no console window, which you can copy anywhere.
 
 **That's all!**

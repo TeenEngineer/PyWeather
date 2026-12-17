@@ -1,0 +1,66 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+# "pyweather" is already taken on PyPI by another project, so the package is
+# published as "pyweather-app". The command you run is still `pyweather`.
+name = "pyweather-app"
+version = "1.0.0"
+description = "A desktop weather app with a GUI made with Flet, using the Open-Meteo API"
+readme = "README.md"
+# Flet 1.x needs Python 3.10 or newer
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "TeenEngineer" }]
+keywords = ["weather", "forecast", "flet", "open-meteo", "gui"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Environment :: X11 Applications",
+    "Environment :: Win32 (MS Windows)",
+    "Environment :: MacOS X",
+    "Topic :: Scientific/Engineering :: Atmospheric Science",
+]
+dependencies = [
+    # flet-charts pins the exact same flet version, so these two move together
+    "flet[desktop]>=1.1.4,<2",
+    "flet-charts>=1.1.4,<2",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+# Tools used by build.bat / build.ps1 / build.sh: pip install -e ".[dev]"
+dev = [
+    "pyinstaller>=6.10",
+    # PyInstaller needs Pillow to turn icon.ico into a macOS .icns icon
+    "pillow; sys_platform == 'darwin'",
+    "build>=1.2",
+    "twine>=6.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/TeenEngineer/PyWeather"
+Issues = "https://github.com/TeenEngineer/PyWeather/issues"
+
+[project.scripts]
+pyweather = "pyweather.main:run"
+
+[tool.hatch.build.targets.wheel]
+# The code stays a single main.py in the project folder; when installed it goes
+# into a "pyweather" folder together with its icon.
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"main.py" = "pyweather/main.py"
+"icon.ico" = "pyweather/icon.ico"
+
+[tool.hatch.build.targets.sdist]
+# Keep the source package small: no PyWeather.exe, build output or IDE files
+include = [
+    "/main.py",
+    "/icon.ico",
+    "/README.md",
+    "/LICENSE",
+]
