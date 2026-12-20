@@ -30,7 +30,7 @@ pip install "flet[desktop]" flet-charts requests
 python main.py
 ```
 
-**As an .exe:** download `PyWeather.exe` from the releases, or build it yourself (below). The first time it starts, it downloads the Flet window runtime, so it needs internet then (it needs internet for the weather anyway).
+**As an .exe:** download `PyWeather.exe` from the releases, or build it yourself (below).
 
 # Building the .exe
 On Windows, run `build.bat` (from Command Prompt, or just double-click it):
@@ -40,6 +40,6 @@ On Windows, run `build.bat` (from Command Prompt, or just double-click it):
 | `build.bat` | Builds `dist\PyWeather.exe` with PyInstaller |
 | `build.bat clean` | Deletes the `build\` and `dist\` folders |
 
-The first time, it creates a `.venv` folder and installs the requirements and PyInstaller into it, so you don't have to install anything yourself except Python. The result is one `PyWeather.exe` file with no console window, which you can copy anywhere.
+The first time, it creates a `.venv` folder and installs the requirements and PyInstaller into it, so you don't have to install anything yourself except Python. It also downloads Flet's window program once and puts it inside the exe, so the exe doesn't have to download anything when it starts. The result is one `PyWeather.exe` file with no console window, which you can copy anywhere.
 
 **That's all!**
