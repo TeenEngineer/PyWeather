@@ -230,7 +230,7 @@ def create_temperature_chart(times, temperatures):
         fch.LineChartDataPoint(
             x=i,
             y=temperature,
-            tooltip=f"{times[i].split('T')[-1] if isinstance(times[i], str) else times[i]} - {temperature} °C"
+            tooltip=f"{times[i].split('T')[-1] if isinstance(times[i], str) else times[i]}: {temperature} °C"
         )
         for i, temperature in enumerate(temperatures)
     ]
@@ -287,7 +287,7 @@ def main(page: ft.Page):
     global location, forecast
     location = load_city()
 
-    page.window.width=1170
+    page.window.width=1200
     page.window.height=700
     page.window.resizable=True
     page.window.maximizable=False
@@ -377,7 +377,7 @@ def main(page: ft.Page):
         else:
             weather = await asyncio.to_thread(get_weather, location)
             if weather is None:
-                city = "ERR: City not found or weather unavailable"
+                city.value = "ERR: City not found or weather unavailable"
                 weather_status.value=""
                 wind_speed.value = ""
                 humidity.value = ""
